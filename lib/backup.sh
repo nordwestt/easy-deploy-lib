@@ -140,19 +140,38 @@ working_directory: ${working_dir}
 EOF
 }
 
+# borgmatic 1.9 renamed this action to repo-create and kept rcreate as an alias.
+# Ubuntu 24.04 ships 1.8.3, which only accepts rcreate (alias init). Passing
+# repo-create there is an unknown action, and 1.8.3 then crashes in its own
+# error handler (logging.DISABLED) instead of reporting the usage error.
+easydeploy_backup_repo_create_action() {
+    local help
+    help="$(borgmatic --help 2>&1 || true)"
+    if [[ "${help}" == *repo-create* ]]; then
+        printf '%s\n' repo-create
+        return 0
+    fi
+    if [[ "${help}" == *rcreate* ]]; then
+        printf '%s\n' rcreate
+        return 0
+    fi
+    printf '%s\n' init
+}
+
 easydeploy_backup_repo_create() {
     local borgmatic_config="$1"
 
     easydeploy_backup_prepare_local_repo
 
-    local encryption_flag
+    local encryption_flag action
     case "${BACKUP_REPO_ENCRYPTION:-repokey}" in
         none) encryption_flag="none" ;;
         *) encryption_flag="repokey-blake2" ;;
     esac
+    action="$(easydeploy_backup_repo_create_action)"
 
     info "Ensuring Borg repository exists (encryption: ${encryption_flag})..."
-    borgmatic --config "${borgmatic_config}" repo-create --encryption "${encryption_flag}"
+    borgmatic --config "${borgmatic_config}" "${action}" --encryption "${encryption_flag}"
 }
 
 # ---------------------------------------------------------------- staging ---
